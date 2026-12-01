@@ -1770,14 +1770,19 @@
      from the card above that. */
   #task-modal { z-index: 210; }
   #confirm-modal { z-index: 220; }
-  .entry-body ul[data-tasks] { list-style: none; padding-left: 0; }
-  .entry-body ul[data-tasks] > li {
+  /* A plain checklist (ul[data-checks]) shares the lines' look and box, but
+     its lines never become cards: a ticked line is struck through. */
+  .entry-body ul[data-tasks],
+  .entry-body ul[data-checks] { list-style: none; padding-left: 0; }
+  .entry-body ul[data-tasks] > li,
+  .entry-body ul[data-checks] > li {
     position: relative;
     padding: 1px 30px 1px 26px;
     margin-bottom: 2px;
     border-radius: 4px;
   }
-  .entry-body ul[data-tasks] > li::before {
+  .entry-body ul[data-tasks] > li::before,
+  .entry-body ul[data-checks] > li::before {
     content: "";
     position: absolute;
     left: 1px;
@@ -1791,12 +1796,22 @@
     cursor: pointer;
     transition: border-color .12s, background-color .12s;
   }
-  .entry-body ul[data-tasks] > li[data-state="linked"]:hover::before { border-color: var(--accent); }
-  .entry-body ul[data-tasks] > li[data-done]::before {
+  .entry-body ul[data-tasks] > li[data-state="linked"]:hover::before,
+  .entry-body ul[data-checks] > li:hover::before { border-color: var(--accent); }
+  .entry-body ul[data-tasks] > li[data-done]::before,
+  .entry-body ul[data-checks] > li[data-checked]::before {
     border-color: var(--accent);
     background: var(--accent) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'/></svg>") no-repeat center / 10px;
   }
   .entry-body ul[data-tasks] > li[data-done] { color: var(--mute); }
+  .entry-body ul[data-checks] > li[data-checked] {
+    color: var(--mute);
+    text-decoration: line-through;
+    text-decoration-color: var(--mute-2);
+  }
+  /* No fade: a line that Enter has just split off must not show the tick
+     the browser copied onto it for a moment (see afterCheckEnter). */
+  .entry-body ul[data-checks] > li::before { transition: none; }
   .entry-body ul[data-tasks] > li[data-state="pending"]::before { border-style: dashed; cursor: text; }
   .entry-body ul[data-tasks] > li[data-state="gone"]::before,
   .entry-body ul[data-tasks] > li[data-state="plain"]::before {
@@ -2331,6 +2346,8 @@
     .note-format { flex: 1 1 100%; margin-left: -6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
     .note-format::-webkit-scrollbar { display: none; }
     .note-format .md-btn { width: 38px; height: 38px; }
+    /* Narrower gaps, so all eight buttons fit a phone's width. */
+    .note-format .md-sep { margin: 4px 2px; }
     .note-link-bar { padding: 8px 12px 8px 16px; }
     .note-link-bar input { height: 40px; }
     .note-entries { padding-bottom: 16px; }
@@ -2699,7 +2716,8 @@
         <button class="md-btn" data-fmt="ul" title="Bulleted list (or type - and a space)" aria-label="Bulleted list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg></button>
         <button class="md-btn" data-fmt="ol" title="Numbered list (or type 1. and a space)" aria-label="Numbered list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="20" y2="6"/><line x1="10" y1="12" x2="20" y2="12"/><line x1="10" y1="18" x2="20" y2="18"/><path d="M4 6h1v4" stroke-width="1.8"/><path d="M3 12h3l-3 3.5h3" stroke-width="1.8"/><path d="M3 18h2.5a1 1 0 0 1 0 2H3v-2" stroke-width="1.8" fill="none"/></svg></button>
         <div class="md-sep"></div>
-        <button class="md-btn" data-fmt="tasks" title="Task list: each line becomes a card (or type [] and a space)" aria-label="Task list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="6" rx="1.5"/><path d="m4.6 7 1.2 1.2 1.8-2"/><line x1="12" y1="7" x2="21" y2="7"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><line x1="12" y1="17" x2="21" y2="17"/></svg></button>
+        <button class="md-btn" data-fmt="checks" title="Checklist (or type [] and a space)" aria-label="Checklist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="6" rx="1.5"/><path d="m4.6 7 1.2 1.2 1.8-2"/><line x1="12" y1="7" x2="21" y2="7"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><line x1="12" y1="17" x2="21" y2="17"/></svg></button>
+        <button class="md-btn" data-fmt="tasks" title="Task list: each line becomes a card on the board" aria-label="Task list, each line a card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/></svg></button>
         <div class="md-sep"></div>
         <button class="md-btn" data-fmt="link" title="Link (Ctrl+K)" aria-label="Link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
         <button class="md-btn" data-fmt="image" title="Insert image (or paste one)" aria-label="Insert image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10.5" r="1.5"/><path d="m21 16-5-5-6 6-3-3-4 4"/></svg></button>
@@ -5799,7 +5817,8 @@ function cleanNoteHtml(html, { paste = false } = {}) {
   const tpl = document.createElement("template");
   tpl.innerHTML = html || "";
   const out = document.createDocumentFragment();
-  const walk = (src, dst, inTasks = false) => {
+  // list: what the parent list is, for its direct items ("tasks", "checks").
+  const walk = (src, dst, list = null) => {
     for (const n of src.childNodes) {
       if (n.nodeType === 3) { dst.append(n.textContent); continue; }
       if (n.nodeType !== 1 || NOTE_DROP.has(n.tagName)) continue;
@@ -5832,15 +5851,29 @@ function cleanNoteHtml(html, { paste = false } = {}) {
         if (n.tagName === "TD" || n.tagName === "TH") dst.append(" ");
         continue;
       }
-      // A task list's direct items carry the id of their card; nothing else
-      // keeps an attribute.
+      // A task list's direct items carry the id of their card, and a plain
+      // checklist's whether they're ticked (an empty attribute, never a
+      // value); nothing else keeps an attribute. A list is one or the other.
       if (tag === "ul" && n.hasAttribute("data-tasks")) {
         const ul = el("ul", { "data-tasks": "" });
-        walk(n, ul, true);
+        walk(n, ul, "tasks");
         dst.append(ul);
         continue;
       }
-      if (tag === "li" && inTasks) {
+      if (tag === "ul" && n.hasAttribute("data-checks")) {
+        const ul = el("ul", { "data-checks": "" });
+        walk(n, ul, "checks");
+        dst.append(ul);
+        continue;
+      }
+      if (tag === "li" && list === "checks") {
+        const li = document.createElement("li");
+        if (n.hasAttribute("data-checked")) li.setAttribute("data-checked", "");
+        walk(n, li);
+        dst.append(li);
+        continue;
+      }
+      if (tag === "li" && list === "tasks") {
         const li = document.createElement("li");
         const id = n.getAttribute("data-task");
         if (id && /^[\w-]{1,64}$/.test(id)) {
@@ -6498,7 +6531,11 @@ function renderEntry(note, entry) {
     // which lines were taken out in between.
     body._linked = linkSnapshot(body);
   });
-  body.addEventListener("input", () => scheduleEntryCommit(entry, body));
+  body.addEventListener("input", e => {
+    // Before the new line is drawn, so a copied tick never shows.
+    if (e.inputType === "insertParagraph") afterCheckEnter(body);
+    scheduleEntryCommit(entry, body);
+  });
   body.addEventListener("blur", e => {
     // Linking rewrites text nodes, which would strand the range the link bar
     // is holding on to; the link bar hands focus straight back anyway.
@@ -6600,8 +6637,19 @@ function entryShell(note, entry, body) {
 }
 
 // "- " or "* " at the start of a line starts a bulleted list, "1. " a numbered
-// one and "[] " a task list; Tab and Shift+Tab indent and outdent list items.
+// one and "[] " a checklist (a task list, whose lines are cards, comes from
+// its button); Tab and Shift+Tab indent and outdent list items.
 function entryKeydown(e, body) {
+  const check = checkItemAt(body);
+  if (check) {
+    if (e.key === "Enter" && e.altKey) {
+      e.preventDefault();
+      toggleCheck(check);
+      return;
+    }
+    // Checklists stay flat: an indented line would be a bullet under one.
+    if (e.key === "Tab") { e.preventDefault(); return; }
+  }
   const item = taskItemAt(body);
   if (item) {
     if (e.key === "Enter" && e.altKey) {
@@ -6633,7 +6681,7 @@ function entryKeydown(e, body) {
   const before = node.textContent.slice(0, sel.anchorOffset);
   const cmd = before === "-" || before === "*" ? "insertUnorderedList"
     : before === "1." ? "insertOrderedList"
-    : before === "[]" || before === "[ ]" ? "tasks" : null;
+    : before === "[]" || before === "[ ]" ? "checks" : null;
   if (!cmd) return;
   if (node.previousSibling && node.previousSibling.nodeName !== "BR") return;
   const parent = node.parentElement;
@@ -6646,12 +6694,8 @@ function entryKeydown(e, body) {
   sel.removeAllRanges();
   sel.addRange(r);
   document.execCommand("delete");
-  if (cmd === "tasks") {
-    makeTaskList(body);
-    decorateTaskItems(body);
-  } else {
-    document.execCommand(cmd);
-  }
+  if (cmd === "checks") makeChecklist(body);
+  else document.execCommand(cmd);
 }
 
 function textToNodes(text) {
@@ -7002,6 +7046,7 @@ $$("[data-fmt]", noteModal).forEach(btn => {
     const kind = btn.dataset.fmt;
     if (kind === "link") { openLinkBar(); return; }
     if (kind === "tasks") { convertToTaskList(); return; }
+    if (kind === "checks") { convertToChecklist(); return; }
     if (kind === "image") {
       saveNoteRange();
       noteImageInput.value = "";
@@ -7107,7 +7152,12 @@ noteLinkInput.addEventListener("blur", () => setTimeout(() => {
 // only points at its card (data-task) and displays it, so the two can't
 // disagree. What a line shows (data-state, data-done, data-due, data-urgent)
 // is worked out here each time and never stored: the sanitiser drops it.
+//
+// A <ul data-checks> is a plain checklist: its lines are never cards, and a
+// ticked line carries data-checked, which is stored with the entry. A list
+// is one or the other, never both, since only task lines become cards.
 const TASK_ITEMS = "ul[data-tasks] > li";
+const CHECK_ITEMS = "ul[data-checks] > li";
 const removedLinked = new Map(); // task id -> what it takes to undo a removed line
 
 function taskById(id) {
@@ -7116,12 +7166,14 @@ function taskById(id) {
 function itemText(li) {
   return li.textContent.replace(/\s+/g, " ").trim();
 }
-function taskItemAt(body) {
+function itemAt(body, selector) {
   const n = getSelection().anchorNode;
   const host = n && (n.nodeType === 1 ? n : n.parentElement);
-  const li = host && host.closest(TASK_ITEMS);
+  const li = host && host.closest(selector);
   return li && body.contains(li) ? li : null;
 }
+const taskItemAt = body => itemAt(body, TASK_ITEMS);
+const checkItemAt = body => itemAt(body, CHECK_ITEMS);
 
 // Which note line links a card. Rebuilt lazily after any save().
 function noteForTask(id) {
@@ -7238,14 +7290,13 @@ function refreshOpenNoteLinks() {
   }
 }
 
-// Turns the list the cursor is in, or the selected lines, into a task list.
-function makeTaskList(body) {
+// The list the cursor is in, or the selected lines made into one, as a <ul>.
+function listAtCursor(body) {
   const host = n => n && (n.nodeType === 1 ? n : n.parentElement);
   let node = host(getSelection().anchorNode);
   if (!node || !body.contains(node)) return null;
   let list = node.closest("ul, ol");
   if (list && !body.contains(list)) list = null;
-  if (list && list.hasAttribute("data-tasks")) return list;
   if (!list) {
     document.execCommand("insertUnorderedList");
     node = host(getSelection().anchorNode);
@@ -7257,6 +7308,16 @@ function makeTaskList(body) {
     list.replaceWith(ul);
     list = ul;
   }
+  return list;
+}
+
+// Turns the list the cursor is in, or the selected lines, into a task list.
+// A checklist's ticked lines keep data-checked until their cards are made,
+// which then start out completed.
+function makeTaskList(body) {
+  const list = listAtCursor(body);
+  if (!list || list.hasAttribute("data-tasks")) return list;
+  list.removeAttribute("data-checks");
   list.setAttribute("data-tasks", "");
   return list;
 }
@@ -7269,7 +7330,102 @@ function convertToTaskList() {
   if (!makeTaskList(body)) return;
   // Converting is deliberate, so every line with text becomes a card now,
   // the one with the cursor included.
-  reconcileTaskItems(openNote(), entryFor(body), body);
+  const entry = entryFor(body);
+  reconcileTaskItems(openNote(), entry, body);
+  for (const li of $$(TASK_ITEMS + "[data-checked]", body)) li.removeAttribute("data-checked");
+  if (entry) commitEntry(entry, body);
+}
+
+// Turns the list the cursor is in, or the selected lines, into a checklist.
+function makeChecklist(body) {
+  const list = listAtCursor(body);
+  if (!list || list.hasAttribute("data-checks")) return list;
+  if (list.hasAttribute("data-tasks")) return taskListToChecklist(body, list);
+  list.setAttribute("data-checks", "");
+  return list;
+}
+
+function convertToChecklist() {
+  let body = activeEntryBody() || $(".entry-body", noteEntriesEl);
+  if (!body) { addNoteEntry(); body = $(".entry-body", noteEntriesEl); }
+  if (!body) return;
+  if (document.activeElement !== body) body.focus();
+  if (!makeChecklist(body)) return;
+  const entry = entryFor(body);
+  if (entry) commitEntry(entry, body);
+}
+
+// A task list made a checklist: its lines stay, ticked where their card was
+// done, and their cards leave the board. Undo puts the cards back, and the
+// task list too while the entry hasn't been changed since, whether or not
+// the note is still open.
+function taskListToChecklist(body, list) {
+  const note = openNote();
+  const entry = entryFor(body);
+  if (!note || !entry) return null;
+  commitEntry(entry, body);
+  const before = entry.body;
+  const recs = [];
+  for (const li of [...list.children]) {
+    if (li.tagName !== "LI") continue;
+    const task = li.dataset.state === "linked" ? taskById(li.getAttribute("data-task")) : null;
+    if (task) {
+      recs.push({ task, index: state.tasks.indexOf(task) });
+      if (task.completed) li.setAttribute("data-checked", "");
+    }
+    for (const a of ["data-task", "data-unlinked", "data-state", "data-done", "data-due", "data-urgent"]) {
+      li.removeAttribute(a);
+    }
+  }
+  list.removeAttribute("data-tasks");
+  list.setAttribute("data-checks", "");
+  hideItemOpen();
+  // Nothing here links a card now, so leaving the entry deletes nothing more.
+  body._linked = linkSnapshot(body);
+  const ids = new Set(recs.map(r => r.task.id));
+  state.tasks = state.tasks.filter(t => !ids.has(t.id));
+  commitEntry(entry, body);
+  const after = entry.body;
+  if (!recs.length) return list;
+  save();
+  renderBoard();
+  const n = recs.length;
+  offerUndo(n === 1 ? "Card deleted; its line is now a checklist item" : `${n} cards deleted; their lines are now a checklist`, () => {
+    for (const r of [...recs].sort((a, b) => a.index - b.index)) {
+      if (!taskById(r.task.id)) state.tasks.splice(Math.min(r.index, state.tasks.length), 0, r.task);
+    }
+    // What's on screen counts, typing not yet saved included.
+    const live = openNoteId === note.id
+      ? $(`.entry[data-entry-id="${CSS.escape(entry.id)}"] .entry-body`, noteEntriesEl) : null;
+    const relink = (live ? entryHtml(live) : entry.body) === after;
+    if (relink) {
+      if (live) {
+        live.replaceChildren(cleanNoteHtml(before));
+        autolinkNode(live);
+        decorateItemLinks(live);
+        decorateTaskItems(live);
+        hydrateNoteImages(live);
+        live._linked = linkSnapshot(live);
+        commitEntry(entry, live);
+      } else {
+        entry.body = before;
+      }
+    }
+    save();
+    renderBoard();
+    if (relink) return n === 1 ? "Card restored, and its line is a task again" : `${n} cards restored, and their lines are tasks again`;
+    return n === 1 ? "Card restored to the board" : `${n} cards restored to the board`;
+  }, { duration: 5000 });
+  return list;
+}
+
+// Enter splits a line, and the browser copies the old line's attributes onto
+// the new one, tick included: an empty line is never ticked. Run from the
+// entry's input event, before the new line is drawn.
+function afterCheckEnter(body) {
+  for (const li of body.querySelectorAll(CHECK_ITEMS + "[data-checked]")) {
+    if (!itemText(li) && !li.querySelector("img")) li.removeAttribute("data-checked");
+  }
 }
 
 // Enter splits a line and the browser copies the old line's attributes onto
@@ -7353,12 +7509,15 @@ function createCardsForItems(note, lis, body) {
   const isPrivate = !!note.private || !!(found && found.cat.private);
   const now = new Date().toISOString();
   for (const li of lis) {
+    // A ticked line from a checklist that has just become a task list.
+    const done = li.hasAttribute("data-checked");
     const task = {
       id: uuid(), folderId: folder.id, categoryId: column.id,
       subject: itemText(li).slice(0, 500), description: "", dueDate: null,
-      completed: false, important: false, private: isPrivate,
-      createdAt: now, completedAt: null
+      completed: done, important: false, private: isPrivate,
+      createdAt: now, completedAt: done ? now : null
     };
+    li.removeAttribute("data-checked");
     li.removeAttribute("data-unlinked");
     li.setAttribute("data-task", task.id);
     // Straight after the card of the line above, while that card is still
@@ -7446,10 +7605,19 @@ function restoreLinkedLine(r) {
 
 // The checkbox is drawn by CSS, so a press on it is found by position.
 function checkboxHit(e) {
-  const li = e.target && e.target.closest && e.target.closest(TASK_ITEMS);
+  const li = e.target && e.target.closest && e.target.closest(TASK_ITEMS + ", " + CHECK_ITEMS);
   return li && e.target === li && e.offsetX < 22 ? li : null;
 }
+// A checklist line's tick lives in the entry, so it's saved straight away:
+// a press on the box changes no text and doesn't focus the entry.
+function toggleCheck(li) {
+  const body = li.closest(".entry-body");
+  const entry = body && entryFor(body);
+  li.toggleAttribute("data-checked");
+  if (entry) commitEntry(entry, body);
+}
 function toggleItem(li) {
+  if (li.parentElement && li.parentElement.hasAttribute("data-checks")) { toggleCheck(li); return; }
   if (li.dataset.state !== "linked") return;
   const task = taskById(li.getAttribute("data-task"));
   if (!task) return;

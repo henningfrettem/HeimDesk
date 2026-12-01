@@ -306,10 +306,16 @@ Reordering is by drag and drop throughout: entries by the handle to their left
 on a category's header to put a note at its top), and categories by their
 header. The category dropdown in the note window moves a note too.
 
+**Checklists** are plain: their lines stay in the note and never become cards.
+Start one with the checklist button in the toolbar or by typing `[] ` at the
+start of a line, or select lines (or a list) and press the button. Click a
+line's box, or press `Alt+Enter` in it, to tick it; a ticked line is struck
+through, and the tick is saved with the entry.
+
 **Task lists** turn lines in a note into cards. Start one with the task-list
-button in the toolbar or by typing `[] ` at the start of a line, or select lines
-you've already written (or a bulleted or numbered list) and press the button to
-convert them all at once. Each line becomes a card at the top of the folder's
+button in the toolbar, or select lines you've already written (or a bulleted or
+numbered list, or a checklist) and press the button to convert them all at
+once. Each line becomes a card at the top of the folder's
 first column, in the list's order, when you finish it: on `Enter`, or when you
 leave the entry. A line still being typed has a dashed box and no card yet.
 
@@ -335,6 +341,11 @@ cleared as an old completed task, its line stays in the note as plain text: the
 note is still a record of what was said. Deleting or archiving a whole note, or
 one of its entries, leaves the cards on the board. A private note, or a note in
 a private category, makes private cards.
+
+A checklist turned into a task list makes a card for every line, with ticked
+lines as completed cards. A task list turned into a checklist keeps its lines,
+ticked where the card was done, and deletes their cards, with Undo, which
+brings back the cards and, if the entry hasn't changed since, the task list.
 
 **Diagrams and mind maps** can be entries too. The arrow beside **New entry**
 offers Text, Diagram and Mind map. A drawing shows in the thread as a picture
@@ -463,9 +474,9 @@ Safari, since iOS doesn't send links to home-screen apps.
 | `Ctrl+B` / `Ctrl+I` | Bold / italic, inside a task description |
 | `Ctrl+Enter` | Submit from the quick-add description field; in a note, add an entry |
 | `Ctrl+K` | In a note, link the selected text |
-| `[]` + `Space` | In a note, start a task list |
-| `Alt+Enter` | On a task-list line, open its card |
-| `Tab` / `Shift+Tab` | In a note's list, indent / outdent |
+| `[]` + `Space` | In a note, start a checklist |
+| `Alt+Enter` | On a checklist line, tick or untick it; on a task-list line, open its card |
+| `Tab` / `Shift+Tab` | In a note's list, indent / outdent (not in checklists and task lists) |
 
 On a Mac use `⌘` — every shortcut accepts either modifier. Note that macOS
 intercepts `Ctrl`+arrows for Mission Control, so use `⌘`+arrows to move cards
@@ -647,7 +658,9 @@ the shape documented at the top of `canvas.js`. Before the `kind` column exists
 the app still works, it just doesn't offer drawings. A task list is
 `<ul data-tasks>` with `<li data-task="<card id>">` lines; the id is the only
 link between a line and its card, and everything a line displays (ticked, due
-date) is read from the card when the note is drawn. Images in it are
+date) is read from the card when the note is drawn. A checklist is
+`<ul data-checks>`, and a ticked line is `<li data-checked>`: no card, so the
+tick is stored in the entry itself. Images in it are
 `<img data-sb="<uuid>.png">`, a reference into the bucket and never a URL, since
 signed URLs expire. An entry's `created_at` is the timestamp it shows, and
 reordering entries changes only `position`.
