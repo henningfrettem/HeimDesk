@@ -318,6 +318,9 @@ numbered list, or a checklist) and press the button to convert them all at
 once. Each line becomes a card at the top of the folder's
 first column, in the list's order, when you finish it: on `Enter`, or when you
 leave the entry. A line still being typed has a dashed box and no card yet.
+A line that is a card shows a small board icon beside its box, faint while its
+card is still to be made, so it's clear at a glance which lines are on the
+board.
 
 The card holds the text, the done state and the due date; the line in the note
 only points at it and shows it, so the two can't disagree. Tick a line and the
