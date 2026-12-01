@@ -5600,7 +5600,7 @@ function restoreBoardFocus({ near = null, stay = false } = {}) {
   const grid = navGrid();
   if (!grid.length) { focusedTaskId = null; return; }
   let card = focusedTaskId &&
-    $(`.column-tasks .task[data-task-id="${focusedTaskId}"]`, boardEl);
+    $(`.column-tasks .task[data-task-id="${CSS.escape(focusedTaskId)}"]`, boardEl);
   if (!card && near) card = cardNear(near);
   if (!card) card = grid[0][0]; // nothing else claims it, so top-left wins
   focusCard(card, { stay });
