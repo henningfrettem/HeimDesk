@@ -3378,28 +3378,10 @@ function showRemoteChanges(changed) {
     }, 0), { once: true });
     return;
   }
-  // Where each column was scrolled to, and which completed lists were open.
-  const scrolls = new Map(), open = new Set();
-  for (const col of $$(".column", boardEl)) {
-    const id = col.dataset.categoryId;
-    scrolls.set(id, ($(".column-body", col) || {}).scrollTop || 0);
-    if ($(".completed-section.open", col)) open.add(id);
-  }
-  const boardX = boardEl.scrollLeft;
+  // The board keeps its scroll positions and open "Completed" lists itself
+  // (see renderBoard).
   renderBoard();
   renderNotes();
-  boardEl.scrollLeft = boardX;
-  for (const col of $$(".column", boardEl)) {
-    const id = col.dataset.categoryId;
-    const body = $(".column-body", col);
-    if (body) body.scrollTop = scrolls.get(id) || 0;
-    const section = $(".completed-section", col);
-    if (section && open.has(id)) {
-      section.classList.add("open");
-      const t = $(".completed-toggle", section);
-      if (t) t.setAttribute("aria-expanded", "true");
-    }
-  }
   if (searchOpen()) renderSearch({ keepIndex: true });
 
   // An open card: its fields follow, except the one being typed in.
@@ -4002,17 +3984,60 @@ function openTasksSorted(catId) {
   return [...urgent, ...open.filter(t => !isUrgent(t))];
 }
 
+// The board is rebuilt from scratch on every change, which on its own would
+// lose its place: emptied, it can't scroll, so it snaps back to the left.
+// Redrawing the same folder keeps where it was scrolled to, sideways and in
+// each column, and which "Completed" lists are open; another folder's board
+// starts at the beginning.
+let boardFolderId = null;
+
 function renderBoard() {
+  const folder = currentFolder();
+  const place = folder && folder.id === boardFolderId ? boardPlace() : null;
   boardEl.innerHTML = "";
+  boardFolderId = folder ? folder.id : null;
   // Signed URLs deliberately survive a re-render — they cost a network round
   // trip each and expire on their own timestamp.
-  const folder = currentFolder();
   if (!folder) return;
   for (const cat of folder.categories) {
     boardEl.append(renderColumn(folder, cat));
   }
+  if (place) restoreBoardPlace(place);
   lastUrgentKey = urgentKey();
-  restoreBoardFocus();
+  restoreBoardFocus({ near: place && place.focus, stay: true });
+}
+
+function boardPlace() {
+  const place = { x: boardEl.scrollLeft, columns: new Map(), focus: null };
+  for (const col of $$(".column", boardEl)) {
+    place.columns.set(col.dataset.categoryId, {
+      y: ($(".column-body", col) || {}).scrollTop || 0,
+      open: !!$(".completed-section.open", col)
+    });
+  }
+  // Where the focused card is, for when it's gone after the redraw.
+  const card = focusedTaskId && $(`.column-tasks .task[data-task-id="${CSS.escape(focusedTaskId)}"]`, boardEl);
+  if (card) {
+    const col = card.closest(".column");
+    place.focus = { categoryId: col.dataset.categoryId, index: $$(".column-tasks .task", col).indexOf(card) };
+  }
+  return place;
+}
+
+function restoreBoardPlace(place) {
+  for (const col of $$(".column", boardEl)) {
+    const was = place.columns.get(col.dataset.categoryId);
+    if (!was) continue;
+    const section = $(".completed-section", col);
+    if (section && was.open) {
+      section.classList.add("open");
+      const t = $(".completed-toggle", section);
+      if (t) t.setAttribute("aria-expanded", "true");
+    }
+    const body = $(".column-body", col);
+    if (body) body.scrollTop = was.y;
+  }
+  boardEl.scrollLeft = place.x;
 }
 
 function renderColumn(folder, cat) {
@@ -5554,14 +5579,19 @@ function navGrid() {
     .filter(cards => cards.length);
 }
 
-function focusCard(card) {
+// stay: after a redraw, nothing moves: the card takes focus where it is,
+// without the board or its column scrolling to it.
+function focusCard(card, { stay = false } = {}) {
   if (!card) return;
   focusedTaskId = card.dataset.taskId;
-  card.focus();
-  card.scrollIntoView({ block: "nearest", inline: "nearest" });
+  card.focus({ preventScroll: true });
+  if (!stay) card.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
-function restoreBoardFocus() {
+// near: where the focused card was before a redraw (see boardPlace). If
+// it's gone from the open cards (done, moved, deleted), the card now in its
+// place takes focus, rather than the board jumping to the top-left card.
+function restoreBoardFocus({ near = null, stay = false } = {}) {
   if (anyModalOpen()) return;
   if (isTypingTarget(document.activeElement)) return;
   // A row in the notes pane is somewhere focus is allowed to stay.
@@ -5571,8 +5601,24 @@ function restoreBoardFocus() {
   if (!grid.length) { focusedTaskId = null; return; }
   let card = focusedTaskId &&
     $(`.column-tasks .task[data-task-id="${focusedTaskId}"]`, boardEl);
+  if (!card && near) card = cardNear(near);
   if (!card) card = grid[0][0]; // nothing else claims it, so top-left wins
-  focusCard(card);
+  focusCard(card, { stay });
+}
+
+// The open card at a given place in a column, or as near it as there is:
+// the column's last one, or the nearest column that has open cards.
+function cardNear({ categoryId, index }) {
+  const cols = $$(".column", boardEl);
+  const at = cols.findIndex(c => c.dataset.categoryId === categoryId);
+  if (at < 0) return null;
+  for (let d = 0; d < cols.length; d++) {
+    for (const i of d ? [at - d, at + d] : [at]) {
+      const cards = cols[i] ? $$(".column-tasks .task", cols[i]) : [];
+      if (cards.length) return cards[Math.min(index, cards.length - 1)];
+    }
+  }
+  return null;
 }
 
 function locateCard(grid, card) {

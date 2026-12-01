@@ -181,6 +181,11 @@ in the top left, and add a column with the **+** beside it. Within a folder,
 **categories** are the columns, and tasks live inside them. Completed tasks
 collapse into a section at the bottom of their column.
 
+The board stays where it is as cards change: completing, moving or editing a
+card, or a change arriving from another device, keeps where the board is
+scrolled to sideways and in each column, and which "Completed" sections are
+open. Switching folders starts the other board at its first column.
+
 To the left of the board is the **notes** pane, which belongs to the folder too:
 switching folders switches the notes. Drag its right edge to make it wider or
 narrower (double-click the edge to reset), or fold it away with `«`. Both are
@@ -214,6 +219,8 @@ A bar along the bottom lists every keyboard shortcut.
 Cards are focusable and the arrow keys move between them: up/down within a
 column, left/right to the top of the adjacent column. Completed tasks and empty
 columns are skipped. Holding `Ctrl` moves the card itself rather than the focus.
+When the focused card is completed (`Space`) or leaves its place, focus goes
+to the card that takes its place in the column, without the board moving.
 
 `←` from the first column moves into the notes pane, where up/down walk the
 category headers and notes, `Enter` opens a note or folds a category, and `→`
