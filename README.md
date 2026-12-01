@@ -533,7 +533,10 @@ So the same card edited on both at once ends with whichever saved last.
 The objects in memory are updated in place, so an open card or note keeps
 working, and nothing being typed is redrawn under the cursor: an open card's
 other fields follow, a note being typed in is redrawn when the typing stops,
-and the board keeps its scroll positions and open "Completed" lists.
+and the board keeps its scroll positions and open "Completed" lists. An open
+note's task lines and links to cards follow their cards as they change
+elsewhere: ticked, due, renamed or deleted. In the entry being typed in, a
+line keeps its text, since leaving the entry saves the line into its card.
 
 Requests that Supabase's database turns away because its clock lags the
 sign-in service's by a second or two ("JWT issued at future") are sent again

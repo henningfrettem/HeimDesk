@@ -3435,6 +3435,20 @@ function showRemoteChanges(changed) {
     updateNoteMeta(note);
     if (!drawing) redrawNoteWhenIdle();
   }
+
+  // Its task lines and card links show their cards as they are now: done,
+  // due, renamed or deleted on another device. A line's text follows its
+  // card's except in the entry being typed in.
+  if (note && !noteModal.hidden && [...changed].some(cardShownInNote)) refreshOpenNoteLinks();
+}
+
+// Whether the open note shows this card: as a task line, or as a link to it.
+function cardShownInNote(id) {
+  if (noteEntriesEl.querySelector(`li[data-task="${CSS.escape(id)}"]`)) return true;
+  return $$("a[href]", noteEntriesEl).some(a => {
+    const link = itemLinkOf(a.getAttribute("href"));
+    return !!link && link.kind === "card" && link.id === id;
+  });
 }
 
 let noteRedrawHeld = false;
