@@ -1414,6 +1414,39 @@
     display: block;
   }
 
+  /* ---------- Resizing images ---------- */
+  /* One grip, outside every note and card so it never ends up in what is
+     saved, placed over the corner of whichever image the mouse is on. Above
+     the dialogs an image can sit in, under the toasts. */
+  .image-grip {
+    position: fixed;
+    z-index: 250;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, .92) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M9 3 3 9M9 6.5 6.5 9' fill='none' stroke='%236a6252' stroke-width='1.4' stroke-linecap='round'/></svg>") center / 10px no-repeat;
+    box-shadow: var(--shadow-md);
+    cursor: nwse-resize;
+    touch-action: none;
+  }
+  .image-grip[hidden] { display: none; }
+  .image-grip:hover, .image-grip.dragging { border-color: var(--accent); }
+  .image-grip-size {
+    display: none;
+    position: absolute;
+    right: calc(100% + 6px);
+    bottom: 0;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 600 11px/18px var(--font-body);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .image-grip.dragging .image-grip-size { display: block; }
+
   /* ---------- Animations ---------- */
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -2961,6 +2994,41 @@ async function resolveImage(ref) {
   return data.signedUrl;
 }
 
+// How wide an image is shown. Only that is stored; the file in Storage is
+// never touched. A card's markdown keeps it after a "|" in the alt text,
+// ![name|320](sb:...), which older copies of the app still load as a plain
+// image. A note's image keeps it as a width attribute. Either way it is whole
+// pixels in this range, and anything else is ignored.
+const IMAGE_WIDTH_MIN = 40;
+const IMAGE_WIDTH_MAX = 4000;
+function imageWidth(v) {
+  const s = String(v == null ? "" : v).trim();
+  if (!/^\d{2,4}$/.test(s)) return null;
+  const n = parseInt(s, 10);
+  return n >= IMAGE_WIDTH_MIN && n <= IMAGE_WIDTH_MAX ? n : null;
+}
+
+// The one pattern for an image in a card's markdown, so drawing the card and
+// rewriting its text always agree on which image is which.
+const MD_IMAGE = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+function splitImageAlt(alt) {
+  const m = /^([\s\S]*)\|(\d{2,4})$/.exec(alt);
+  const width = m && imageWidth(m[2]);
+  return width ? { text: m[1], width } : { text: alt, width: null };
+}
+
+// The card's markdown with its nth image shown at `width`, or at its own size
+// for null. Line by line, as the card is drawn.
+function withImageWidth(src, index, width) {
+  let i = 0;
+  return src.replace(/\r\n?/g, "\n").split("\n").map(line =>
+    line.replace(MD_IMAGE, (m, alt, url) => {
+      if (i++ !== index) return m;
+      const { text } = splitImageAlt(alt);
+      return `![${width ? `${text}|${width}` : text}](${url})`;
+    })).join("\n");
+}
+
 /* ---------- Reading ---------- */
 // PostgREST returns at most 1000 rows per request, which note entries in
 // particular will outgrow, so every table is read a page at a time. The id
@@ -3590,12 +3658,14 @@ function renderMarkdown(src) {
   const lines = src.replace(/\r\n?/g, "\n").split("\n");
   const out = [];
   let i = 0;
+  let imageIndex = 0; // which image of the card this is, to find it in the text again
   const inline = s => {
     let t = escapeHtml(s);
     // images first (so they don't clash with links)
-    t = t.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => {
+    t = t.replace(MD_IMAGE, (m, alt, url) => {
       const safeUrl = /^(sb:|https:|data:)/i.test(url) ? url : "#";
-      return `<img data-src="${escapeHtml(safeUrl)}" alt="${alt}" loading="lazy">`;
+      const { text, width } = splitImageAlt(alt);
+      return `<img data-src="${escapeHtml(safeUrl)}" alt="${text}"${width ? ` width="${width}"` : ""} data-md-i="${imageIndex++}" loading="lazy">`;
     });
     t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (m, text, url) =>
       `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${text}</a>`);
@@ -4949,6 +5019,148 @@ taskDesc.addEventListener("paste", async e => {
   }
 });
 
+/* ---------- Resizing images ---------- */
+// The mouse over an image in a note, or in a card's preview, brings up a grip
+// at the image's corner; dragging it sets how wide the image is shown, and
+// double-clicking it goes back to the image's own size. It is the mouse
+// hovering rather than a click that does it, so clicking an image still does
+// what it always did, and a touch screen, which can't hover, gets no grip.
+const RESIZABLE_IMAGE = ".entry-body img, #task-preview img";
+const imageGripSize = el("span", { class: "image-grip-size" });
+const imageGrip = el("div", {
+  class: "image-grip", hidden: true, "aria-hidden": "true",
+  title: "Drag to resize · double-click for original size"
+}, imageGripSize);
+document.body.append(imageGrip);
+
+let gripImg = null;   // the image the grip is on
+let gripDrag = null;  // while it is dragged: { id, x, w, img, start }
+let gripFrame = 0;
+const imageUnder = node => (node && node.closest && node.closest(RESIZABLE_IMAGE)) || null;
+
+// Sets how wide an image shows (null: its own size) and returns what it keeps,
+// which is less than asked when what holds it is narrower.
+function setImageWidth(img, width) {
+  if (width == null) { img.removeAttribute("width"); return null; }
+  img.setAttribute("width", width);
+  const shown = Math.round(img.getBoundingClientRect().width);
+  if (shown >= IMAGE_WIDTH_MIN && shown < width) img.setAttribute("width", shown);
+  return Number(img.getAttribute("width"));
+}
+
+// Into the note or the card text, which is what is saved: a resize changes an
+// attribute, and no input event comes of that.
+function saveImageSize(img) {
+  const body = img.closest(".entry-body");
+  if (body) {
+    const entry = entryFor(body);
+    if (entry) commitEntry(entry, body);
+    return;
+  }
+  const index = Number(img.dataset.mdI);
+  if (taskPreview.contains(img) && Number.isInteger(index)) {
+    taskDesc.value = withImageWidth(taskDesc.value, index, imageWidth(img.getAttribute("width")));
+    // At once, not after the typing delay: in Preview the text field isn't the
+    // one being typed in, so a change from another device arriving in that
+    // delay would overwrite it, and a resize followed by Esc would be lost.
+    commitTaskEdits();
+  }
+}
+
+function placeGrip() {
+  const r = gripImg.getBoundingClientRect();
+  // A flat image still gets one, and a shrunken one can be grabbed again.
+  let visible = r.width >= 24 && r.height >= 8;
+  if (visible && !gripDrag) {
+    // No grip on a corner that a dialog covers or that is scrolled out of its box.
+    const top = document.elementsFromPoint(r.right - 3, r.bottom - Math.min(3, r.height / 2))
+      .find(n => !imageGrip.contains(n));
+    visible = top === gripImg;
+  }
+  imageGrip.style.visibility = visible ? "" : "hidden";
+  // Inside the corner, as far as the image is big enough to hold it.
+  imageGrip.style.left = Math.round(Math.max(r.left, r.right - 20)) + "px";
+  imageGrip.style.top = Math.round(Math.max(r.top, r.bottom - 20)) + "px";
+}
+// Followed every frame while it shows, since the image moves for more reasons
+// than anyone could list: scrolling, typing above it, loading, a redraw.
+function trackGrip() {
+  gripFrame = 0;
+  if (!gripImg) return;
+  if (!gripImg.isConnected) { gripDrag = null; hideGrip(); return; }
+  placeGrip();
+  gripFrame = requestAnimationFrame(trackGrip);
+}
+function showGrip(img) {
+  gripImg = img;
+  imageGrip.hidden = false;
+  placeGrip();
+  if (!gripFrame) gripFrame = requestAnimationFrame(trackGrip);
+}
+function hideGrip() {
+  if (gripDrag) return;
+  gripImg = null;
+  imageGrip.hidden = true;
+  imageGrip.classList.remove("dragging");
+  cancelAnimationFrame(gripFrame);
+  gripFrame = 0;
+}
+
+document.addEventListener("pointerover", e => {
+  if (e.pointerType === "touch" || gripDrag) return;
+  const img = imageUnder(e.target);
+  if (img && img !== gripImg) showGrip(img);
+});
+document.addEventListener("pointerout", e => {
+  if (gripDrag || !gripImg) return;
+  const to = e.relatedTarget;
+  if (to && (imageGrip.contains(to) || imageUnder(to) === gripImg)) return;
+  if (imageUnder(e.target) === gripImg || imageGrip.contains(e.target)) hideGrip();
+});
+
+imageGrip.addEventListener("pointerdown", e => {
+  if (e.button !== 0 || !gripImg) return;
+  // Nothing else gets this press: focus stays in the entry, no text is selected.
+  e.preventDefault();
+  e.stopPropagation();
+  imageGrip.setPointerCapture(e.pointerId);
+  const w = gripImg.getBoundingClientRect().width;
+  gripDrag = { id: e.pointerId, x: e.clientX, w, img: gripImg, start: gripImg.getAttribute("width") };
+  imageGrip.classList.add("dragging");
+  imageGripSize.textContent = Math.round(w) + " px";
+});
+imageGrip.addEventListener("mousedown", e => e.preventDefault());
+imageGrip.addEventListener("pointermove", e => {
+  const d = gripDrag;
+  if (!d || e.pointerId !== d.id) return;
+  // A press that barely moves is a click (the first half of a double-click),
+  // and must not pin the image at whatever width it happened to have.
+  if (!d.live && Math.abs(e.clientX - d.x) < 3) return;
+  d.live = true;
+  const want = Math.round(d.w + e.clientX - d.x);
+  imageGripSize.textContent = setImageWidth(d.img, Math.max(IMAGE_WIDTH_MIN, Math.min(IMAGE_WIDTH_MAX, want))) + " px";
+});
+function endGripDrag() {
+  const d = gripDrag;
+  if (!d) return;
+  gripDrag = null;
+  imageGrip.classList.remove("dragging");
+  if (d.img.getAttribute("width") !== d.start) saveImageSize(d.img);
+}
+imageGrip.addEventListener("pointerup", endGripDrag);
+imageGrip.addEventListener("pointercancel", endGripDrag);
+imageGrip.addEventListener("lostpointercapture", endGripDrag);
+// The press that ends a drag is a click too; it stops here, not in the card
+// behind, where a click switches the preview to Write.
+imageGrip.addEventListener("click", e => e.stopPropagation());
+imageGrip.addEventListener("dblclick", e => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!gripImg || !gripImg.hasAttribute("width")) return;
+  setImageWidth(gripImg, null);
+  saveImageSize(gripImg);
+});
+
 /* ---------- Quick-add modal ---------- */
 const quickModal = $("#quick-modal");
 const quickSubject = $("#quick-subject");
@@ -5899,8 +6111,11 @@ function cleanNoteHtml(html, { paste = false } = {}) {
       if (tag === "img") {
         const ref = n.getAttribute("data-sb");
         const token = n.getAttribute("data-pending");
-        if (ref && /^[\w-]+\.[a-z0-9]+$/i.test(ref)) dst.append(el("img", { "data-sb": ref, alt: "" }));
-        else if (token && pendingUploads.has(token)) dst.append(el("img", { "data-pending": token, alt: "" }));
+        // The display width is the one thing an image keeps from its source:
+        // a whole number in range, rebuilt, and left off when there is none.
+        const width = imageWidth(n.getAttribute("width"));
+        if (ref && /^[\w-]+\.[a-z0-9]+$/i.test(ref)) dst.append(el("img", { "data-sb": ref, alt: "", width }));
+        else if (token && pendingUploads.has(token)) dst.append(el("img", { "data-pending": token, alt: "", width }));
         continue;
       }
       if (tag === "a") {

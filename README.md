@@ -253,6 +253,20 @@ full-size phone photo or screenshot. Anything else is turned away with a
 message before it uploads, and the bucket enforces the same limits. SVG isn't
 accepted, since it can carry script.
 
+An image can be shown at a size of your choosing. With the mouse over an image
+in a card's preview or in a note, a small grip appears at its bottom-right
+corner: drag it to set the width, and double-click it to go back to the image's
+own size. This changes only how wide the image is displayed. The file in
+Storage is never touched or re-encoded, so the full picture is still there if
+you reset it. An image never shows wider than the space it's in, so a size set
+on a big screen simply fits itself to a phone. A touch screen can't hover, so
+it has no grip, but it shows the sizes set elsewhere.
+
+In a card the size is kept in the markdown, after a `|` in the alt text:
+`![alt|320](sb:<uuid>.png)`. An older copy of the app that doesn't know about
+sizes still shows the image, at its full size. In a note it's a `width`
+attribute on the image, and an older copy opening that entry drops it.
+
 **Private cards and columns**
 
 A single card can be marked private from the eye button in its detail modal,
@@ -301,7 +315,8 @@ numbered lists, links and images; `Ctrl+B`, `Ctrl+I` and `Ctrl+K` (link) work
 too, typing `- ` or `1. ` at the start of a line starts a list, and `Tab`
 indents a list item. Bare URLs become links when you leave the entry, and a
 link opens with a single click. Paste an image, or drop one on an entry, and it
-appears at once and uploads to the same private bucket as card images.
+appears at once and uploads to the same private bucket as card images. Hover an
+image to resize it by its corner grip, as in cards.
 
 Pasting from a web page or Word keeps the basic formatting (bold, italic,
 lists, links, headings as bold lines) and drops everything else. What an entry
@@ -675,7 +690,10 @@ date) is read from the card when the note is drawn. A checklist is
 `<ul data-checks>`, and a ticked line is `<li data-checked>`: no card, so the
 tick is stored in the entry itself. Images in it are
 `<img data-sb="<uuid>.png">`, a reference into the bucket and never a URL, since
-signed URLs expire. An entry's `created_at` is the timestamp it shows, and
+signed URLs expire. A resized image also has `width`, the display width in
+whole pixels from 40 to 4000, which is parsed and rebuilt on every load like
+everything else; anything outside that is dropped. An entry's `created_at` is
+the timestamp it shows, and
 reordering entries changes only `position`.
 
 A note's heading is required by the app but deliberately not by the database: a
