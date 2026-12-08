@@ -166,7 +166,11 @@ since it may have been copied from elsewhere.
   - in a card's description (`renderMarkdown`), only `sb:` references,
     `https:` and `data:` URLs; plain `http:` isn't allowed;
   - in a note (`cleanNoteHtml`), only an image file reference (`data-sb`),
-    never a URL.
+    never a URL, plus an optional display `width`;
+  - a display width, in a card's alt text (`![alt|320](...)`) or a note's
+    `width` attribute, **must** be read as a whole number of pixels from 40 to
+    4000 and written back from that number, never copied from the source. It
+    carries no other content.
 - External links **must** have `rel="noopener noreferrer"`.
 - Nothing **must** reach `eval`, `new Function`, `setTimeout` with a string,
   or inline event handlers built from data.
