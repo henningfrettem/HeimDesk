@@ -250,7 +250,7 @@
 
   .topbar {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     padding: 14px 24px;
     gap: 16px;
@@ -261,7 +261,8 @@
     position: relative;
     z-index: 5;
   }
-  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  #btn-add-category { flex-shrink: 0; }
   .topbar-center { display: flex; justify-content: center; }
   .topbar-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 
@@ -301,6 +302,36 @@
   .folder-menu:hover { background: var(--paper-2); }
   .folder-menu svg { color: var(--mute); }
   .folder-menu-label { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* The folders side by side, when they all fit (see fitFolderTabs). The menu
+     button then keeps only its arrow, for the rest of the menu. */
+  #folder-menu-wrap { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .folder-tabs { display: none; }
+  #folder-menu-wrap.tabs .folder-tabs {
+    display: flex;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+    padding: 3px; /* room for the focus ring and shadow inside the clip */
+    margin: -3px;
+  }
+  .folder-tab {
+    flex: 0 0 auto;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 6px 12px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--mute);
+    transition: background .12s var(--r), color .12s var(--r);
+  }
+  .folder-tab:hover { background: var(--paper-2); color: var(--ink); }
+  .folder-tab.active { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
+  #folder-menu-wrap.tabs .folder-menu-label { display: none; }
+  #folder-menu-wrap.tabs .folder-menu { flex-shrink: 0; padding: 8px; }
 
   .dropdown {
     position: absolute;
@@ -1545,12 +1576,13 @@
   .nc-archive-icon { flex-shrink: 0; color: var(--mute-2); }
 
   .note-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
     width: 100%;
     height: 28px;
-    padding: 0 8px 0 24px;
+    padding: 0 8px 0 calc(24px + var(--depth, 0) * 14px);
     border-radius: 5px;
     font-size: 13px;
     color: var(--ink);
@@ -1561,8 +1593,31 @@
   .note-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
   .note-row.active { background: var(--card); box-shadow: inset 2px 0 0 var(--accent), var(--shadow-sm); }
   .note-row.dragging { opacity: .35; }
-  .note-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
-  .note-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+  /* Where a dragged note would go, indented as deep as it would sit. */
+  .note-row.drop-before::after, .note-row.drop-after::after {
+    content: "";
+    position: absolute;
+    left: calc(24px + var(--drop-depth, 0) * 14px);
+    right: 4px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+  .note-row.drop-before::after { top: -1px; }
+  .note-row.drop-after::after { bottom: -1px; }
+  .note-twisty {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(4px + var(--depth, 0) * 14px);
+    width: 18px;
+    display: grid;
+    place-items: center;
+    color: var(--mute);
+  }
+  .note-twisty:hover { color: var(--ink); }
+  .note-twisty svg { transition: transform .15s var(--r); }
+  .note-row[aria-expanded="true"] .note-twisty svg { transform: rotate(90deg); }
   .note-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note-row.untitled .note-row-title { font-style: italic; color: var(--mute); }
   .nc.private-hidden .note-row-title,
@@ -2158,6 +2213,8 @@
     #folder-menu-wrap { min-width: 0; }
     .folder-menu { max-width: 100%; padding: 8px 8px 8px 10px; font-size: 16px; font-weight: 600; }
     .folder-menu-label { max-width: none; min-width: 0; }
+    .folder-tab { min-height: 40px; padding: 8px 10px; font-size: 16px; }
+    #folder-menu-wrap.tabs .folder-menu { min-height: 40px; padding: 8px; }
     .topbar-right { gap: 0; }
     .file-status { padding: 0 8px; }
     .dropdown { max-width: calc(100vw - 20px); }
@@ -2266,7 +2323,8 @@
     .nc-name { font-size: 11.5px; }
     .nc-count { font-size: 11.5px; }
     .nc-reveal, .nc-act { width: 36px; height: 36px; }
-    .note-row { height: 40px; padding: 0 10px 0 30px; font-size: 15px; }
+    .note-row { height: 40px; padding: 0 10px 0 calc(30px + var(--depth, 0) * 18px); font-size: 15px; }
+    .note-twisty { left: calc(var(--depth, 0) * 18px); width: 30px; }
     .note-row-date, .note-row-cat { font-size: 12px; }
     .note-row-count { font-size: 11.5px; line-height: 17px; }
     .notes-add-cat { margin: 4px 12px calc(76px + env(safe-area-inset-bottom)); padding: 8px 10px; font-size: 14px; }
@@ -2487,6 +2545,7 @@
     <div class="topbar-left">
       <div class="brand">HeimDesk</div>
       <div style="position:relative" id="folder-menu-wrap">
+        <div id="folder-tabs" class="folder-tabs" role="group" aria-label="Folders"></div>
         <button id="folder-menu" class="folder-menu" aria-haspopup="true">
           <span class="folder-menu-label" id="folder-menu-label">Personal</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -3048,7 +3107,7 @@ async function selectAll(table, ...orderBy) {
 
 // Every row the user has, straight from the database, per table.
 async function fetchRows() {
-  const [f, c, t, ci, nc, nn, ne, ek] = await Promise.all([
+  const [f, c, t, ci, nc, nn, ne, ek, pt] = await Promise.all([
     selectAll("folders", "position"),
     selectAll("categories", "position"),
     selectAll("tasks", "category_id", "position"),
@@ -3058,7 +3117,9 @@ async function fetchRows() {
     selectAll("note_entries", "note_id", "position"),
     // Whether entries can be diagrams and mind maps yet: the column that
     // says so came later than the notes tables themselves.
-    sb.from("note_entries").select("kind").limit(1)
+    sb.from("note_entries").select("kind").limit(1),
+    // And whether notes can be nested yet.
+    sb.from("notes").select("parent_id").limit(1)
   ]);
   for (const r of [f, c, t]) if (r.error) throw new Error(r.error.message);
 
@@ -3067,6 +3128,7 @@ async function fetchRows() {
   const noteErr = [nc, nn, ne].find(r => r.error);
   notesAvailable = !noteErr;
   entryKindsAvailable = notesAvailable && !ek.error;
+  noteTreeAvailable = notesAvailable && !pt.error;
   if (noteErr) console.warn("Notes unavailable:", noteErr.error.message);
   // Checklists came later still: until their table exists, cards are plain.
   checklistsAvailable = !ci.error;
@@ -3133,6 +3195,7 @@ function stateFromRows(rows, preferFolderId) {
     archived: !!row.archived,
     archivedAt: row.archived_at || null,
     createdAt: row.created_at,
+    parentId: row.parent_id || null,
     entries: entriesByNote.get(row.id) || []
   }));
 
@@ -3141,7 +3204,7 @@ function stateFromRows(rows, preferFolderId) {
     ? wanted
     : (folders[0] && folders[0].id) || null;
 
-  return { folders, tasks, notes, activeFolderId };
+  return { folders, tasks, notes: inTreeOrder(notes), activeFolderId };
 }
 
 async function loadState() {
@@ -3203,6 +3266,8 @@ function rowsFromState(s = state) {
   const perNoteCat = new Map();
   const notes = [];
   const noteEntries = [];
+  // A parent that isn't among the notes saved would fail its key.
+  const savedNoteIds = new Set((s.notes || []).filter(x => noteCatIds.has(x.categoryId)).map(x => x.id));
   for (const nt of s.notes || []) {
     if (!noteCatIds.has(nt.categoryId)) continue; // orphaned by a deleted category
     const i = perNoteCat.get(nt.categoryId) || 0;
@@ -3215,7 +3280,11 @@ function rowsFromState(s = state) {
       archived: !!nt.archived,
       archived_at: nt.archivedAt || null,
       position: i,
-      created_at: nt.createdAt
+      created_at: nt.createdAt,
+      // Only sent once the column exists.
+      ...(noteTreeAvailable ? {
+        parent_id: nt.parentId !== nt.id && savedNoteIds.has(nt.parentId) ? nt.parentId : null
+      } : {})
     });
     nt.entries.forEach((e, j) => noteEntries.push({
       id: e.id, user_id: userId, note_id: nt.id,
@@ -3929,26 +3998,33 @@ function confirm({ title, text, okLabel = "Delete", danger = true }) {
 const folderMenu = $("#folder-menu");
 const folderMenuLabel = $("#folder-menu-label");
 const folderMenuWrap = $("#folder-menu-wrap");
+const folderTabs = $("#folder-tabs");
+let folderTabsDrawn = null; // the folders the tabs were last made for
+
+function switchFolder(id) {
+  state.activeFolderId = id;
+  save();
+  renderBoard();
+  updateFolderLabel();
+}
 
 folderMenu.addEventListener("click", e => {
   e.stopPropagation();
   const existing = folderMenuWrap.querySelector(".dropdown");
   if (existing) { existing.remove(); return; }
   const dd = el("div", { class: "dropdown", role: "menu" });
-  for (const f of state.folders) {
-    dd.append(el("button", {
-      class: "dropdown-item" + (f.id === state.activeFolderId ? " active" : ""),
-      role: "menuitem",
-      onclick: () => {
-        state.activeFolderId = f.id;
-        save();
-        renderBoard();
-        updateFolderLabel();
-        dd.remove();
-      }
-    }, f.name));
+  // With the folders already side by side, the menu is only the rest.
+  const tabs = folderMenuWrap.classList.contains("tabs");
+  if (!tabs) {
+    for (const f of state.folders) {
+      dd.append(el("button", {
+        class: "dropdown-item" + (f.id === state.activeFolderId ? " active" : ""),
+        role: "menuitem",
+        onclick: () => { dd.remove(); switchFolder(f.id); }
+      }, f.name));
+    }
+    dd.append(el("div", { class: "dropdown-sep" }));
   }
-  dd.append(el("div", { class: "dropdown-sep" }));
   dd.append(el("button", {
     class: "dropdown-item dropdown-item-muted", role: "menuitem",
     onclick: () => { dd.remove(); openFoldersModal(); }
@@ -3962,6 +4038,12 @@ folderMenu.addEventListener("click", e => {
     onclick: () => { dd.remove(); exportBoard(); }
   }, "Export everything as JSON"));
   folderMenuWrap.append(dd);
+  // Under the arrow, which is then at the far end of the folders.
+  if (tabs) {
+    const wrap = folderMenuWrap.getBoundingClientRect();
+    const room = document.documentElement.clientWidth - 8 - wrap.left - dd.offsetWidth;
+    dd.style.left = Math.max(8 - wrap.left, Math.min(folderMenu.offsetLeft, room)) + "px";
+  }
   const closeOnOutside = ev => {
     if (!dd.contains(ev.target) && !folderMenu.contains(ev.target)) {
       dd.remove();
@@ -3974,7 +4056,41 @@ folderMenu.addEventListener("click", e => {
 function updateFolderLabel() {
   const f = currentFolder();
   folderMenuLabel.textContent = f ? f.name : "—";
+  paintFolderTabs();
 }
+
+function paintFolderTabs() {
+  // Made again only when the folders change, so a focused tab stays focused.
+  const drawn = JSON.stringify(state.folders.map(f => [f.id, f.name]));
+  if (drawn !== folderTabsDrawn) {
+    folderTabsDrawn = drawn;
+    folderTabs.replaceChildren(...state.folders.map(f => el("button", {
+      class: "folder-tab", type: "button", title: f.name, dataset: { folderId: f.id },
+      onclick: () => { if (f.id !== state.activeFolderId) switchFolder(f.id); }
+    }, f.name)));
+  }
+  for (const tab of folderTabs.children) {
+    const on = tab.dataset.folderId === state.activeFolderId;
+    tab.classList.toggle("active", on);
+    tab.setAttribute("aria-current", String(on));
+  }
+  fitFolderTabs();
+}
+
+// Side by side when every folder fits there, otherwise the one name and a menu.
+function fitFolderTabs() {
+  const was = folderMenuWrap.classList.contains("tabs");
+  const many = !!state && state.folders.length > 1;
+  folderMenuWrap.classList.toggle("tabs", many);
+  if (many && folderTabs.scrollWidth > folderTabs.clientWidth) folderMenuWrap.classList.remove("tabs");
+  const is = folderMenuWrap.classList.contains("tabs");
+  folderMenu.setAttribute("aria-label", is ? "Folder options" : "Choose a folder");
+  if (is !== was) folderMenuWrap.querySelector(".dropdown")?.remove();
+}
+// The room beside the brand changes with the window, and on a phone with the
+// status beside it; the names change width once the font has loaded.
+new ResizeObserver(fitFolderTabs).observe($(".topbar-left"));
+if (document.fonts) document.fonts.ready.then(fitFolderTabs);
 
 function currentFolder() {
   return state.folders.find(f => f.id === state.activeFolderId);
@@ -5490,6 +5606,7 @@ function exportBoard() {
         archived: !!x.archived,
         archivedAt: x.archivedAt || null,
         createdAt: x.createdAt,
+        parentId: x.parentId || null,
         entries: x.entries.map(e => isDrawing(e)
           ? { id: e.id, createdAt: e.createdAt, kind: e.kind, drawing: drawingData(e) }
           : { id: e.id, createdAt: e.createdAt, kind: "text", html: e.body || "" })
@@ -5959,6 +6076,7 @@ const noteLinkInput = $("#note-link-input");
 
 let notesAvailable = true;   // false when the notes tables don't exist yet
 let checklistsAvailable = true; // false until the checklist_items table exists
+let noteTreeAvailable = false;  // false until the notes.parent_id column exists
 let openNoteId = null;
 let notesDrag = null;        // { kind: "note" | "ncat" | "entry", id }
 let notesRenderedFor = null; // folder id the pane was last drawn for
@@ -5985,6 +6103,93 @@ function writeStored(key, value) {
 // layout preference, not data.
 const closedNoteCats = new Set(readStored(NOTES_CLOSED_KEY, []));
 function persistClosedNoteCats() { writeStored(NOTES_CLOSED_KEY, [...closedNoteCats]); }
+
+/* The pane's tree. state.notes stays one flat list in the order shown, and a
+   note names the note it's nested under (parentId). A parent that is missing
+   or in another category counts as none, and so does one that leads back to
+   the note itself, which two devices nesting at once can bring about. */
+const NOTES_FOLDED_KEY = "todo.notesFolded";
+const NOTE_INDENT_DRAG = 24;  // pixels sideways for one level
+const NOTE_INDENT_SHOWN = 8;  // levels deeper than this are drawn at this one
+const foldedNotes = new Set(readStored(NOTES_FOLDED_KEY, []));
+function persistFoldedNotes() { writeStored(NOTES_FOLDED_KEY, [...foldedNotes]); }
+
+// Each note's parent, or null, among one category's notes.
+function treeParents(list) {
+  const byId = new Map(list.map(n => [n.id, n]));
+  const parents = new Map();
+  for (const n of list) {
+    let parent = byId.get(n.parentId) || null;
+    const seen = new Set();
+    for (let a = parent; a && !seen.has(a); a = byId.get(a.parentId)) {
+      if (a === n) { parent = null; break; }
+      seen.add(a);
+    }
+    parents.set(n.id, parent);
+  }
+  return parents;
+}
+// Depth first: each note followed by those under it, siblings in list order.
+function walkTree(list, parents) {
+  const under = new Map(); // parent id, "" at the top -> notes
+  for (const n of list) {
+    const parent = parents.get(n.id);
+    const key = parent ? parent.id : "";
+    if (!under.has(key)) under.set(key, []);
+    under.get(key).push(n);
+  }
+  const out = [];
+  const walk = (key, depth) => {
+    for (const note of under.get(key) || []) {
+      out.push({ note, depth, kids: (under.get(note.id) || []).length });
+      walk(note.id, depth + 1);
+    }
+  };
+  walk("", 0);
+  return out;
+}
+function inTreeOrder(notes) {
+  const cats = new Map();
+  for (const n of notes) {
+    if (!cats.has(n.categoryId)) cats.set(n.categoryId, []);
+    cats.get(n.categoryId).push(n);
+  }
+  return [...cats.values()].flatMap(list => walkTree(list, treeParents(list)).map(r => r.note));
+}
+// A category's rows as the pane draws them. The notes under an archived one
+// move up to the nearest one still shown, and go back when it does.
+function noteTreeRows(catId) {
+  const all = state.notes.filter(n => n.categoryId === catId);
+  const parents = treeParents(all);
+  const shown = all.filter(n => !n.archived);
+  const up = n => {
+    let p = parents.get(n.id);
+    while (p && p.archived) p = parents.get(p.id);
+    return p;
+  };
+  return walkTree(shown, new Map(shown.map(n => [n.id, up(n)])));
+}
+// A note and everything under it, archived ones included, in list order.
+function noteSubtree(note) {
+  const all = state.notes.filter(n => n.categoryId === note.categoryId);
+  const parents = treeParents(all);
+  return all.filter(n => {
+    for (let a = n; a; a = parents.get(a.id)) if (a === note) return true;
+    return false;
+  });
+}
+// Takes a note out for good; the notes under it move up a level. Returns them.
+function removeNote(note) {
+  const under = state.notes.filter(n => n.parentId === note.id);
+  for (const n of under) n.parentId = note.parentId || null;
+  state.notes = state.notes.filter(n => n !== note);
+  return under;
+}
+function toggleNoteFold(noteId) {
+  if (!foldedNotes.delete(noteId)) foldedNotes.add(noteId);
+  persistFoldedNotes();
+  renderNotes();
+}
 
 /* Lookups */
 // Every folder has a "Notes" category, where New note always puts a note.
@@ -6448,11 +6653,21 @@ function renderNoteCategory(folder, cat) {
     } else if (drag.kind === "note" && takesNote(e)) {
       e.preventDefault();
       endNotesDrag();
-      moveNote(drag.id, cat.id, null, "top");
+      const first = state.notes.find(n => n.categoryId === cat.id && n.id !== drag.id);
+      moveNote(drag.id, cat.id, { beforeId: first ? first.id : null });
     }
   });
 
-  const body = el("div", { class: "nc-notes" }, notes.map(n => renderNoteRow(n)));
+  // Rows under a folded note are left out.
+  let foldedAt = null;
+  const rows = noteTreeRows(cat.id).filter(r => {
+    if (foldedAt != null && r.depth > foldedAt) return false;
+    foldedAt = r.kids && foldedNotes.has(r.note.id) ? r.depth : null;
+    return true;
+  });
+  const body = el("div", { class: "nc-notes" },
+    rows.map(r => renderNoteRow(r.note, { depth: r.depth, kids: r.kids })));
+  dropNotesInto(body, cat);
   section.append(head, body);
   return section;
 }
@@ -6479,20 +6694,34 @@ function renderArchivedSection(notes) {
     head, el("div", { class: "nc-notes" }, notes.map(n => renderNoteRow(n, { archived: true }))));
 }
 
-function renderNoteRow(note, { archived = false } = {}) {
+function renderNoteRow(note, { archived = false, depth = 0, kids = 0 } = {}) {
   const found = findNoteCategory(note.categoryId);
   const hidden = noteHidden(note);
   const count = note.entries.length;
   const latest = latestEntryAt(note);
+  const folded = kids > 0 && foldedNotes.has(note.id);
+  // A span, not a button: the row is already one. Left and right arrows do
+  // the same from the keyboard.
+  let twisty = null;
+  if (kids) {
+    twisty = el("span", {
+      class: "note-twisty", "aria-hidden": "true",
+      title: folded ? "Show the notes under this one" : "Hide the notes under this one",
+      onclick: e => { e.stopPropagation(); toggleNoteFold(note.id); }
+    }, svg("chevron-right", 12, 12));
+  }
   const row = el("button", {
     class: "note-row" + (note.id === openNoteId ? " active" : "")
       + (hidden ? " hidden-text" : "") + (note.title ? "" : " untitled"),
     draggable: archived ? null : "true",
-    dataset: { noteId: note.id, focusKey: "n:" + note.id },
+    dataset: { noteId: note.id, focusKey: "n:" + note.id, depth },
+    style: depth ? "--depth:" + Math.min(depth, NOTE_INDENT_SHOWN) : null,
+    "aria-expanded": kids ? String(!folded) : null,
     // A tooltip would give away a blurred title.
     title: hidden ? "Private — open the note to read it" : (note.title || "Untitled"),
     onclick: () => openNoteModal(note)
   },
+    twisty,
     el("span", { class: "note-row-title" }, note.title || "Untitled"),
     note.private ? el("span", { class: "note-row-private", "aria-label": "Private" }, svg("eye-off", 11, 11)) : null,
     (!archived && count > 1)
@@ -6505,46 +6734,106 @@ function renderNoteRow(note, { archived = false } = {}) {
   if (archived) return row;
 
   row.addEventListener("dragstart", e => {
-    notesDrag = { kind: "note", id: note.id };
+    notesDrag = { kind: "note", id: note.id, x: e.clientX, depth };
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/x-note", note.id);
-    requestAnimationFrame(() => row.classList.add("dragging"));
+    // What's under it comes along. A frame later, so the drag picture is taken
+    // first; by then a quick drop may already have ended the drag.
+    requestAnimationFrame(() => {
+      if (!notesDrag || notesDrag.id !== note.id) return;
+      const moving = new Set(noteSubtree(note).map(n => n.id));
+      $$(".note-row", notesList).forEach(r => r.classList.toggle("dragging", moving.has(r.dataset.noteId)));
+    });
   });
   row.addEventListener("dragend", endNotesDrag);
-  row.addEventListener("dragover", e => {
-    if (!notesDrag || notesDrag.kind !== "note" || notesDrag.id === note.id) return;
-    e.preventDefault();
-    clearNotesDrop();
-    row.classList.add("drop-" + dropHalf(e, row));
-  });
-  row.addEventListener("drop", e => {
-    if (!notesDrag || notesDrag.kind !== "note" || notesDrag.id === note.id) return;
-    e.preventDefault();
-    const id = notesDrag.id;
-    const where = dropHalf(e, row);
-    endNotesDrag();
-    moveNote(id, note.categoryId, note.id, where);
-  });
   return row;
 }
 
+// A dragged note lands between two rows, by how high it's held, and as deep as
+// it has been pulled sideways, within what those two rows allow: at most one
+// level under the row above, at least as deep as the row below.
+function dropNotesInto(body, cat) {
+  const spotFor = e => {
+    const drag = notesDrag;
+    const moving = state.notes.find(n => n.id === drag.id);
+    if (!moving) return null;
+    const all = $$(".note-row", body);
+    const skip = new Set(noteSubtree(moving).map(n => n.id));
+    const rows = all.filter(r => !skip.has(r.dataset.noteId));
+    let i = rows.findIndex(r => {
+      const box = r.getBoundingClientRect();
+      return e.clientY < box.top + box.height / 2;
+    });
+    if (i < 0) i = rows.length;
+    const above = rows[i - 1] || null, below = rows[i] || null;
+    const depthOf = r => Number(r.dataset.depth);
+    const most = noteTreeAvailable && above ? depthOf(above) + 1 : 0;
+    const least = below ? depthOf(below) : 0;
+    const wanted = drag.depth + Math.trunc((e.clientX - drag.x) / NOTE_INDENT_DRAG);
+    const depth = Math.max(least, Math.min(most, wanted));
+    let parent = null;
+    for (let j = i - 1; depth > 0 && j >= 0 && !parent; j--) {
+      if (depthOf(rows[j]) === depth - 1) parent = rows[j];
+    }
+    const own = all.findIndex(r => r.dataset.noteId === drag.id);
+    return {
+      above, below, depth, wanted,
+      parentId: parent ? parent.dataset.noteId : null,
+      beforeId: below && depthOf(below) === depth ? below.dataset.noteId : null,
+      // Where it already is.
+      same: own >= 0 && above === (all[own - 1] || null) && depth === drag.depth
+    };
+  };
+  body.addEventListener("dragover", e => {
+    if (!notesDrag || notesDrag.kind !== "note") return;
+    const spot = spotFor(e);
+    if (!spot) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearNotesDrop();
+    const mark = spot.above || spot.below;
+    if (!mark) return;
+    mark.style.setProperty("--drop-depth", Math.min(spot.depth, NOTE_INDENT_SHOWN));
+    mark.classList.add(spot.above ? "drop-after" : "drop-before");
+  });
+  body.addEventListener("drop", e => {
+    if (!notesDrag || notesDrag.kind !== "note") return;
+    const spot = spotFor(e);
+    if (!spot) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const { id, depth } = notesDrag;
+    endNotesDrag();
+    if (!noteTreeAvailable && spot.wanted > depth) {
+      toast("Nesting notes needs a database update: run supabase/schema.sql in Supabase, then reload.",
+        { duration: 6000 });
+    }
+    if (!spot.same) moveNote(id, cat.id, spot);
+  });
+}
+
 // Order lives in state.notes, like tasks: position is renumbered per category
-// on every sync, so moving a note is just moving it in the array.
-function moveNote(noteId, catId, anchorId, where) {
-  const note = state.notes.find(n => n.id === noteId);
-  if (!note) return;
-  state.notes.splice(state.notes.indexOf(note), 1);
-  note.categoryId = catId;
-  let at = -1;
-  if (anchorId) {
-    const anchor = state.notes.find(n => n.id === anchorId);
-    if (anchor) at = state.notes.indexOf(anchor) + (where === "after" ? 1 : 0);
-  }
+// on every sync, so moving a note is just moving it in the array. What's under
+// a note moves with it. It goes before beforeId, or last under parentId.
+function placeNote(note, catId, { parentId = null, beforeId = null } = {}) {
+  const block = noteSubtree(note);
+  if (block.some(n => n.id === parentId || n.id === beforeId)) return false;
+  state.notes = state.notes.filter(n => !block.includes(n));
+  for (const n of block) n.categoryId = catId;
+  note.parentId = parentId;
+  let at = beforeId ? state.notes.findIndex(n => n.id === beforeId) : -1;
   if (at < 0) {
-    const first = state.notes.findIndex(n => n.categoryId === catId);
-    at = first < 0 ? state.notes.length : first;
+    const parent = parentId ? state.notes.find(n => n.id === parentId) : null;
+    const under = parent ? noteSubtree(parent) : state.notes.filter(n => n.categoryId === catId);
+    at = under.length ? state.notes.indexOf(under[under.length - 1]) + 1 : state.notes.length;
   }
-  state.notes.splice(at, 0, note);
+  state.notes.splice(at, 0, ...block);
+  return true;
+}
+function moveNote(noteId, catId, spot = {}) {
+  const note = state.notes.find(n => n.id === noteId);
+  if (!note || !placeNote(note, catId, spot)) return;
+  if (spot.parentId && foldedNotes.delete(spot.parentId)) persistFoldedNotes();
   if (closedNoteCats.delete(catId)) persistClosedNoteCats();
   save();
   renderNotes();
@@ -6603,8 +6892,21 @@ function notesArrow(e) {
   const i = items.indexOf(e.target.closest(".nc-head, .note-row"));
   if (e.key === "ArrowDown") { e.preventDefault(); (i < 0 ? items[0] : items[i + 1] || items[i]).focus(); }
   else if (e.key === "ArrowUp") { e.preventDefault(); (i < 0 ? items[0] : items[i - 1] || items[i]).focus(); }
+  else if (e.key === "ArrowLeft") {
+    // Fold the note, or else step up to the one it's under.
+    const row = e.target.closest(".note-row");
+    if (!row) return;
+    e.preventDefault();
+    if (row.getAttribute("aria-expanded") === "true") { toggleNoteFold(row.dataset.noteId); return; }
+    const depth = Number(row.dataset.depth);
+    for (let p = row.previousElementSibling; depth && p; p = p.previousElementSibling) {
+      if (Number(p.dataset.depth) < depth) { p.focus(); return; }
+    }
+  }
   else if (e.key === "ArrowRight") {
     e.preventDefault();
+    const row = e.target.closest(".note-row");
+    if (row && row.getAttribute("aria-expanded") === "false") { toggleNoteFold(row.dataset.noteId); return; }
     const grid = navGrid();
     if (grid.length) focusCard(grid[0][0]);
   }
@@ -7168,7 +7470,7 @@ function closeNoteModal() {
       return false;
     }
     // Nothing written at all: an abandoned New note, not a note.
-    state.notes = state.notes.filter(n => n !== note);
+    removeNote(note);
   } else {
     note.title = title;
   }
@@ -7199,10 +7501,9 @@ noteCategorySel.addEventListener("change", () => {
   const note = openNote();
   const catId = noteCategorySel.value;
   if (!note || catId === note.categoryId) return;
-  state.notes.splice(state.notes.indexOf(note), 1);
-  note.categoryId = catId;
-  const first = state.notes.findIndex(n => n.categoryId === catId);
-  state.notes.splice(first < 0 ? state.notes.length : first, 0, note);
+  // Top of the other category, with what's under it.
+  const first = state.notes.find(n => n.categoryId === catId);
+  placeNote(note, catId, { beforeId: first ? first.id : null });
   save();
   renderNotes();
 });
@@ -7264,13 +7565,16 @@ $("#note-delete").addEventListener("click", async () => {
   const idx = state.notes.indexOf(note);
   note.entries = note.entries.filter(e => !entryIsEmpty(e));
   hideNoteModal();
-  state.notes = state.notes.filter(x => x !== note);
+  const under = removeNote(note);
   save();
   renderNotes();
   afterNoteClosed(null);
   offerUndo("Note deleted", () => {
     if (state.notes.some(x => x.id === note.id)) return false;
     state.notes.splice(Math.min(idx, state.notes.length), 0, note);
+    for (const n of under) {
+      if (state.notes.includes(n) && n.parentId === (note.parentId || null)) n.parentId = note.id;
+    }
     save();
     renderNotes();
     return "Note restored";

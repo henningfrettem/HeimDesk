@@ -227,6 +227,20 @@ begin
   end if;
   checks := checks + 4;
 
+  -- Deleting a note leaves the notes nested under it, at the top level. The
+  -- block raises at its end so that none of it stays.
+  begin
+    insert into heimdesk.notes (id, category_id, parent_id) values (ia2, nca, na);
+    delete from heimdesk.notes where id = na;
+    if not exists (select 1 from heimdesk.notes where id = ia2 and parent_id is null) then
+      raise exception 'RLS TEST FAILED: deleting a note doesn''t leave the note nested under it';
+    end if;
+    raise exception 'undo the nesting probe';
+  exception when raise_exception then
+    if sqlerrm <> 'undo the nesting probe' then raise; end if;
+  end;
+  checks := checks + 1;
+
   begin
     insert into storage.objects (bucket_id, name, owner, owner_id)
     values ('todo-images', a || '/rls-test.png', a, a::text);
@@ -321,7 +335,11 @@ begin
   begin insert into heimdesk.note_entries (id, note_id) values (gen_random_uuid(), na);
   exception when insufficient_privilege or foreign_key_violation then ok := true; end;
   if not ok then raise exception 'RLS TEST FAILED: B can add an entry to A''s note'; end if;
-  checks := checks + 7;
+  ok := false;
+  begin insert into heimdesk.notes (id, category_id, parent_id) values (gen_random_uuid(), ncb, na);
+  exception when insufficient_privilege or foreign_key_violation then ok := true; end;
+  if not ok then raise exception 'RLS TEST FAILED: B can nest a note under A''s note'; end if;
+  checks := checks + 8;
 
   -- Join A's live channel: Realtime has B read a test message on it, as B,
   -- with realtime.topic set to it. A's own announcements will do.

@@ -124,8 +124,8 @@ switched off too, unless other apps on the same Supabase project use it.
 
 ## Setting up a fresh project
 
-1. Run [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor.
-   It creates:
+1. Run [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor
+   (Postgres 15 or later). It creates:
    - a `heimdesk` schema with seven tables;
    - row-level security and grants for signed-in users only;
    - a private `todo-images` bucket with upload limits.
@@ -176,8 +176,10 @@ the way back in from an export, but it is not needed in normal use.
 
 ## Layout
 
-Each **folder** is an independent board — switch between them from the dropdown
-in the top left, and add a column with the **+** beside it. Within a folder,
+Each **folder** is an independent board. When all the folders fit in the top
+left they sit side by side, and the arrow after them holds the rest of the
+folder menu; when they don't, one dropdown holds both. Add a column with the
+**+** beside them. Within a folder,
 **categories** are the columns, and tasks live inside them. Completed tasks
 collapse into a section at the bottom of their column.
 
@@ -327,6 +329,16 @@ Reordering is by drag and drop throughout: entries by the handle to their left
 (their timestamps stay as they were), notes within and between categories (drop
 on a category's header to put a note at its top), and categories by their
 header. The category dropdown in the note window moves a note too.
+
+**Notes nest.** Drag a note sideways to the right and it goes under the note
+above it; drag it left to bring it back out. It lands between the rows you hold
+it between, as deep as you have pulled it, and the line shows where. Whatever is
+under a note moves with it, to another category too. A note with others under it
+has an arrow that shows or hides them, which this machine remembers (`←` and `→`
+do the same with the note focused). Deleting a note moves the notes under it up
+a level, and so does archiving one, until it's unarchived. Indenting needs a
+mouse; a phone shows the tree and folds it. A project set up before this needs
+`supabase/schema.sql` run again first, and until then the list stays flat.
 
 **Checklists** are plain: their lines stay in the note and never become cards.
 Start one with the checklist button in the toolbar or by typing `[] ` at the
@@ -487,6 +499,7 @@ Safari, since iOS doesn't send links to home-screen apps.
 | --- | --- |
 | `N` | New task (when not typing in a field) |
 | `Shift+N` | New note |
+| `←` `→` | In the notes pane: fold or unfold a note's sub-notes; `←` also steps up to the note above, `→` on to the board |
 | `↑` `↓` | Move focus within a column |
 | `←` `→` | Move focus to the top of the adjacent column; `←` from the first column moves into the notes pane |
 | `Ctrl` + arrows | Move the focused card itself |
@@ -675,8 +688,8 @@ tasks       id, user_id, folder_id, category_id, subject, description,
 checklist_items  id, user_id, task_id, text, done, position, created_at, updated_at
 
 note_categories  id, user_id, folder_id, name, private, position, updated_at
-notes            id, user_id, category_id, title, private, archived,
-                 archived_at, position, created_at, updated_at
+notes            id, user_id, category_id, parent_id, title, private,
+                 archived, archived_at, position, created_at, updated_at
 note_entries     id, user_id, note_id, kind, body, position, created_at, updated_at
 ```
 
@@ -695,6 +708,13 @@ whole pixels from 40 to 4000, which is parsed and rebuilt on every load like
 everything else; anything outside that is dropped. An entry's `created_at` is
 the timestamp it shows, and
 reordering entries changes only `position`.
+
+A note's `parent_id` is the note it's nested under, empty at the top level. Its
+key is locked to the same owner, and empties it if the parent is deleted, so
+nothing is ever deleted along with a parent. The app treats a parent that is
+missing or in another category, or a loop two devices have made between them, as
+no parent. Positions are still numbered down each category in the order shown,
+so a copy of the app from before nesting shows the same list, flat.
 
 A note's heading is required by the app but deliberately not by the database: a
 note is saved while it's being written, before it has a heading, and a

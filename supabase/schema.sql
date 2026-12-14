@@ -171,6 +171,9 @@ alter table heimdesk.tasks      add column if not exists private boolean not nul
 -- What an entry is: 'text', 'diagram' or 'mindmap'. Until this exists the app
 -- still works, it just won't offer diagrams and mind maps.
 alter table heimdesk.note_entries add column if not exists kind text not null default 'text';
+-- The note a note is nested under in the pane; null at the top level. Its
+-- key is further down. Until this exists the app shows a flat list.
+alter table heimdesk.notes      add column if not exists parent_id uuid;
 
 create index if not exists folders_user_pos    on heimdesk.folders    (user_id, position);
 create index if not exists categories_fold_pos on heimdesk.categories (folder_id, position);
@@ -180,6 +183,7 @@ create index if not exists checklist_items_pos on heimdesk.checklist_items (task
 create index if not exists note_cats_fold_pos  on heimdesk.note_categories (folder_id, position);
 create index if not exists notes_cat_pos       on heimdesk.notes           (category_id, position);
 create index if not exists note_entries_pos    on heimdesk.note_entries    (note_id, position);
+create index if not exists notes_parent        on heimdesk.notes           (parent_id);
 
 -- ---------- Links locked to their owner ----------
 -- Tables made before the owner-locked links had plain foreign keys on the
@@ -232,6 +236,25 @@ begin
       execute format('alter table heimdesk.%I drop constraint %I', link.child, old.conname);
     end loop;
   end loop;
+end $$;
+
+-- A nested note's parent is locked to the same owner. Deleting the parent
+-- leaves the note at the top level instead of deleting it too: the app moves
+-- it up a level itself, but a tab that hasn't heard of nesting must not take
+-- notes with it. "set null (parent_id)" needs Postgres 15.
+do $$
+begin
+  if current_setting('server_version_num')::int < 150000 then
+    raise exception 'Nested notes need Postgres 15 or later, and this is %. Nothing was changed.',
+      current_setting('server_version');
+  end if;
+  if not exists (select 1 from pg_constraint
+                 where conrelid = 'heimdesk.notes'::regclass
+                   and conname = 'notes_parent_owner_fkey') then
+    alter table heimdesk.notes add constraint notes_parent_owner_fkey
+      foreign key (parent_id, user_id) references heimdesk.notes (id, user_id)
+      on delete set null (parent_id);
+  end if;
 end $$;
 
 -- ---------- updated_at ----------
@@ -487,6 +510,11 @@ begin
   if (select count(*) from pg_policies where schemaname = 'realtime' and tablename = 'messages'
         and policyname in ('heimdesk_live_receive', 'heimdesk_live_send')) <> 2 then
     raise exception 'The live-update policies on realtime.messages are missing';
+  end if;
+  if not exists (select 1 from pg_constraint
+                 where conrelid = 'heimdesk.notes'::regclass
+                   and conname = 'notes_parent_owner_fkey' and confdeltype = 'n') then
+    raise exception 'heimdesk.notes.parent_id has no key that empties it when the parent is deleted';
   end if;
   raise notice 'heimdesk rows: %', rtrim(report, ', ');
 end $$;
